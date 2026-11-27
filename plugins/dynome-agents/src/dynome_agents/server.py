@@ -48,8 +48,11 @@ def make_server(workspace: Workspace, registry: Registry | None = None):
 
 def serve_stdio(workspace: Workspace) -> None:
     """Run the server over standard input and output until the client disconnects."""
-    import anyio
-    from mcp.server.stdio import stdio_server
+    try:
+        import anyio
+        from mcp.server.stdio import stdio_server
+    except ImportError as exc:
+        raise ImportError("the MCP server needs the MCP SDK: pip install 'dynome-agents[mcp]'") from exc
     server = make_server(workspace)
 
     async def main():
