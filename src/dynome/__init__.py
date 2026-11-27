@@ -1,0 +1,21 @@
+"""Dynome: analysis and simulation of molecular ensembles.
+
+    import dynome as dn
+    ens = dn.load("protein.pdb")
+    ca = ens.topology.select("name CA")
+    dn.rmsd(ens, ens, frame=0, atom_indices=ca)
+
+Existing MDTraj scripts run with ``import dynome.compat as md``.
+"""
+from . import plugins
+from .core.elements import Element
+from .core.ensemble import Ensemble
+from .core.selection import SelectionError
+from .core.topology import Topology
+from .io import load, save
+from .kernels import *  # noqa: F401,F403
+from .kernels import __all__ as _kernel_names
+
+__version__ = "0.1.0"
+__all__ = ["Element", "Ensemble", "SelectionError", "Topology", "load", "save", "plugins",
+           "__version__", *_kernel_names]
