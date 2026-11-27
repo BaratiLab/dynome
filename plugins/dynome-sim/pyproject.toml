@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dynome-sim"
+version = "0.1.0"
+description = "Molecular dynamics for dynome ensembles with OpenMM: preparation, runners that write to stores, adaptive sampling."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Amir Barati Farimani" }]
+dependencies = ["dynome>=0.3", "openmm>=8.0", "numpy>=1.26"]
+
+[project.optional-dependencies]
+adaptive = ["dynome-kinetics>=0.1"]
+test = ["pytest", "dynome-kinetics>=0.1"]
+
+[project.entry-points."dynome.plugins"]
+sim = "dynome_sim.plugin:register"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dynome_sim"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

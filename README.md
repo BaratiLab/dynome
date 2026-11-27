@@ -9,10 +9,9 @@ of genes.
 
 **Status: 0.3.0.** The core, native PDB/XYZ readers, the compatibility layer, the analysis
 functions below and the chunked on-disk store are implemented and tested against MDTraj. RMSD,
-distances and surface area have an optional PyTorch backend. The kinetics plugin
-(`plugins/dynome-kinetics`: features, tICA, clustering, Markov state models, validation) is
-implemented. The plugins for prediction, emulation, simulation, viewing and agents are planned
-and not in this release.
+distances and surface area have an optional PyTorch backend. Two plugins are implemented:
+kinetics (`plugins/dynome-kinetics`) and simulation (`plugins/dynome-sim`). The plugins for
+prediction, emulation, viewing and agents are planned and not in this release.
 
 ## Install
 
@@ -132,7 +131,21 @@ Other packages add sources (things that make ensembles), analyses and sinks thro
 | Plugin | Status |
 | --- | --- |
 | [`dynome-kinetics`](plugins/dynome-kinetics/README.md) | Implemented: Markov state models from any time-ordered ensemble |
-| `dynome-sim`, `dynome-predict`, `dynome-emulate`, `dynome-view`, `dynome-agents` | Planned |
+| [`dynome-sim`](plugins/dynome-sim/README.md) | Implemented: OpenMM preparation, runs written to stores, adaptive sampling |
+| `dynome-predict`, `dynome-emulate`, `dynome-view`, `dynome-agents` | Planned |
+
+Together the two plugins close the loop from starting structures to a kinetic model:
+
+```python
+import dynome as dn, dynome_sim as ds, dynome_kinetics as dk
+
+system, starts = ds.prepare(seeds, frames=range(seeds.n_frames), solvent="implicit")
+data, history = ds.adaptive_sampling(system, starts, rounds=10, runs_per_round=8,
+                                     n_steps=50_000, report_interval=500,
+                                     features=["backbone_torsions"], store="adaptive.dynome")
+model = dk.build_msm(data, lag=20)
+print(model.summary())
+```
 
 ## Units
 
