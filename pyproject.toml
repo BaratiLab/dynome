@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dynome"
-version = "0.1.0"
+version = "0.2.0"
 description = "Analysis and simulation of molecular ensembles: an MDTraj-compatible core for MD, emulator and structure-predictor data."
 readme = "README.md"
 license = { text = "MIT" }
@@ -20,6 +20,7 @@ classifiers = [
 
 [project.optional-dependencies]
 formats = ["mdtraj>=1.10"]
+gpu = ["torch"]
 test = ["pytest", "mdtraj>=1.10"]
 
 [project.urls]

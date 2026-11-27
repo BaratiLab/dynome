@@ -7,7 +7,8 @@
 
 Existing MDTraj scripts run with ``import dynome.compat as md``.
 """
-from . import plugins
+from . import backend, plugins
+from .backend import get_backend, set_backend, use_backend
 from .core.elements import Element
 from .core.ensemble import Ensemble
 from .core.selection import SelectionError
@@ -16,6 +17,7 @@ from .io import load, save
 from .kernels import *  # noqa: F401,F403
 from .kernels import __all__ as _kernel_names
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = ["Element", "Ensemble", "SelectionError", "Topology", "load", "save", "plugins",
+           "backend", "get_backend", "set_backend", "use_backend",
            "__version__", *_kernel_names]

@@ -7,10 +7,10 @@ from MD, generative emulators and structure predictors.
 The name means the complete set of a molecule's motions, as "genome" means the complete set
 of genes.
 
-**Status: 0.1.0, the first milestone.** The core, native PDB/XYZ readers, the compatibility
-layer and the analysis functions below are implemented and tested against MDTraj. The on-disk
-store, GPU kernels and the plugins for prediction, emulation, simulation, kinetics, viewing and
-agents are planned and not in this release.
+**Status: 0.2.0.** The core, native PDB/XYZ readers, the compatibility layer and the analysis
+functions below are implemented and tested against MDTraj. RMSD, distances and surface area
+have an optional PyTorch backend. The on-disk store and the plugins for prediction, emulation,
+simulation, kinetics, viewing and agents are planned and not in this release.
 
 ## Install
 
@@ -76,6 +76,27 @@ ens.effective_sample_size           # Kish effective number of frames
 ens.resample(1000, seed=0)          # unweighted draw by weight
 ens.save("run.dyn.npz")             # keeps weights, annotations and provenance
 ```
+
+### Backends and speed
+
+```python
+dn.set_backend("auto")              # GPU through PyTorch when one is visible, else NumPy
+with dn.use_backend("torch", device="cuda"):
+    dn.shrake_rupley(ens)
+```
+
+The PyTorch backend covers `rmsd`, `compute_distances` and `shrake_rupley`. It is tested on CPU
+against the NumPy kernels; it has not yet been run on a GPU.
+
+On CPU the NumPy kernels are slower than MDTraj's compiled ones. `python benchmarks/run.py`
+prints the current numbers. On a 2-core machine, 423 atoms:
+
+| | dynome (NumPy) | MDTraj |
+| --- | --- | --- |
+| RMSD, 1000 frames | 5.3 ms | 0.9 ms |
+| Distances, 1000 frames x 5000 pairs | 27 ms | 19.8 ms |
+| Contacts, 20 frames | 9.1 ms | 8.2 ms |
+| Surface area, 5 frames | 140 ms | 72 ms |
 
 ### Plugins
 

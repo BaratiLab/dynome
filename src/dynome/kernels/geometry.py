@@ -60,9 +60,33 @@ def compute_displacements(ens, atom_pairs, periodic: bool = True) -> np.ndarray:
 
 def compute_distances(ens, atom_pairs, periodic: bool = True) -> np.ndarray:
     """Distance between each pair of atoms in each frame; shape (n_frames, n_pairs), nm."""
+    from .. import backend
     pairs = _index_array(atom_pairs, 2, "atom_pairs")
+    box = _box(ens, periodic)
+    if box is None and len(pairs):
+        if backend.get_backend() == "torch":
+            from ._torch import distances
+            return distances(np.asarray(ens.xyz), pairs)
+        # Work in frame blocks small enough to stay in cache, one Cartesian component at a
+        # time, so each gather is a run of short contiguous row copies.
+        xyz = np.asarray(ens.xyz, dtype=np.float32)
+        i, j = pairs[:, 0], pairs[:, 1]
+        out = np.empty((ens.n_frames, len(pairs)), dtype=np.float32)
+        block = int(min(max(320_000 // len(pairs), 8), 1024))
+        for s in range(0, ens.n_frames, block):
+            chunk = xyz[s:s + block]
+            total = None
+            for c in range(3):
+                column = np.ascontiguousarray(chunk[:, :, c].T)        # (n_atoms, block)
+                d = column[j]
+                d -= column[i]
+                d *= d
+                total = d if total is None else np.add(total, d, out=total)
+            np.sqrt(total, out=total)
+            out[s:s + block] = total.T
+        return out
     xyz = _xyz(ens)
-    d = minimum_image(xyz[:, pairs[:, 1]] - xyz[:, pairs[:, 0]], _box(ens, periodic))
+    d = minimum_image(np.take(xyz, pairs[:, 1], axis=1) - np.take(xyz, pairs[:, 0], axis=1), box)
     return np.sqrt(np.einsum("fki,fki->fk", d, d)).astype(np.float32)
 
 

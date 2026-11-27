@@ -170,3 +170,47 @@ def test_empty_index_arrays(ens):
     assert dn.compute_distances(ens, []).shape == (20, 0)
     assert dn.compute_angles(ens, []).shape == (20, 0)
     assert dn.compute_dihedrals(ens, []).shape == (20, 0)
+
+
+# -- fast paths ----------------------------------------------------------------------------
+def test_rmsd_far_from_origin_keeps_precision(ens, ref):
+    shift = np.array([250.0, -180.0, 90.0], dtype=np.float32)
+    moved = dn.Ensemble(ens.xyz + shift, ens.topology)
+    np.testing.assert_allclose(dn.rmsd(moved, moved, 0), mdtraj.rmsd(ref, ref, 0), atol=2e-4)
+
+
+def test_rmsd_matches_superposed_deviation(ens):
+    from dynome.kernels.rmsd import superpose
+    fitted = superpose(ens.xyz, ens.xyz[5]).astype(np.float64)
+    direct = np.sqrt(((fitted - ens.xyz[5]) ** 2).sum(-1).mean(-1))
+    np.testing.assert_allclose(dn.rmsd(ens, ens, 5), direct, atol=2e-5)
+
+
+def test_sasa_chunking_does_not_change_result(ens):
+    from dynome.kernels.sasa import _exposed_points, sphere_points
+    from dynome.core.elements import radius
+    x = ens.xyz[0].astype(np.float64)
+    radii = np.array([radius(str(e)) for e in ens.topology.atom_elements]) + 0.14
+    pts = sphere_points(240)
+    whole = _exposed_points(x, radii, pts, budget=10 ** 9)
+    for budget in (240, 5_000, 50_000):
+        np.testing.assert_array_equal(_exposed_points(x, radii, pts, budget=budget), whole)
+
+
+def test_atom_chunks_cover_every_pair_once():
+    from dynome.kernels.sasa import atom_chunks
+    counts = np.array([0, 3, 0, 0, 7, 2, 0, 9, 1, 0])
+    for limit in (1, 4, 8, 100):
+        chunks = list(atom_chunks(counts, limit))
+        assert chunks[0][2] == 0 and chunks[-1][3] == counts.sum()
+        assert all(a[3] == b[2] for a, b in zip(chunks, chunks[1:]))
+        assert all(lo < hi for lo, hi, _, _ in chunks)
+
+
+def test_distances_fast_path_chunks(ens):
+    pairs = np.array([[i, j] for i in range(0, 60) for j in range(i + 1, 60)])
+    big = ens.join([ens] * 3)
+    d = dn.compute_distances(big, pairs)
+    direct = np.linalg.norm(big.xyz[:, pairs[:, 1]] - big.xyz[:, pairs[:, 0]], axis=2)
+    np.testing.assert_allclose(d, direct, atol=1e-6)
+    assert d.flags["C_CONTIGUOUS"] and d.dtype == np.float32
