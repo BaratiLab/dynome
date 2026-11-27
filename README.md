@@ -9,9 +9,10 @@ of genes.
 
 **Status: 0.3.0.** The core, native PDB/XYZ readers, the compatibility layer, the analysis
 functions below and the chunked on-disk store are implemented and tested against MDTraj. RMSD,
-distances and surface area have an optional PyTorch backend. Two plugins are implemented:
-kinetics (`plugins/dynome-kinetics`) and simulation (`plugins/dynome-sim`). The plugins for
-prediction, emulation, viewing and agents are planned and not in this release.
+distances and surface area have an optional PyTorch backend. Three plugins are implemented:
+kinetics (`plugins/dynome-kinetics`), simulation (`plugins/dynome-sim`) and the agent interface
+(`plugins/dynome-agents`). The plugins for prediction, emulation and viewing are planned and
+not in this release.
 
 ## Install
 
@@ -132,7 +133,8 @@ Other packages add sources (things that make ensembles), analyses and sinks thro
 | --- | --- |
 | [`dynome-kinetics`](plugins/dynome-kinetics/README.md) | Implemented: Markov state models from any time-ordered ensemble |
 | [`dynome-sim`](plugins/dynome-sim/README.md) | Implemented: OpenMM preparation, runs written to stores, adaptive sampling |
-| `dynome-predict`, `dynome-emulate`, `dynome-view`, `dynome-agents` | Planned |
+| [`dynome-agents`](plugins/dynome-agents/README.md) | Implemented: a `dynome` command line and an MCP server over 14 typed tools |
+| `dynome-predict`, `dynome-emulate`, `dynome-view` | Planned |
 
 Together the two plugins close the loop from starting structures to a kinetic model:
 
