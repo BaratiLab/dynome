@@ -9,8 +9,10 @@ of genes.
 
 **Status: 0.3.0.** The core, native PDB/XYZ readers, the compatibility layer, the analysis
 functions below and the chunked on-disk store are implemented and tested against MDTraj. RMSD,
-distances and surface area have an optional PyTorch backend. The plugins for prediction,
-emulation, simulation, kinetics, viewing and agents are planned and not in this release.
+distances and surface area have an optional PyTorch backend. The kinetics plugin
+(`plugins/dynome-kinetics`: features, tICA, clustering, Markov state models, validation) is
+implemented. The plugins for prediction, emulation, simulation, viewing and agents are planned
+and not in this release.
 
 ## Install
 
@@ -126,6 +128,11 @@ prints the current numbers. On a 2-core machine, 423 atoms:
 
 Other packages add sources (things that make ensembles), analyses and sinks through the
 `dynome.plugins` entry-point group. See `dynome/plugins.py` for the contract.
+
+| Plugin | Status |
+| --- | --- |
+| [`dynome-kinetics`](plugins/dynome-kinetics/README.md) | Implemented: Markov state models from any time-ordered ensemble |
+| `dynome-sim`, `dynome-predict`, `dynome-emulate`, `dynome-view`, `dynome-agents` | Planned |
 
 ## Units
 
