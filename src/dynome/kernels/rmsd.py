@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from ._stream import streamed
+
 
 def _fit(mobile: np.ndarray, target: np.ndarray):
     """Least-squares fit of ``mobile`` (F, N, 3) onto ``target`` (N, 3).
@@ -85,6 +87,7 @@ def _min_rmsd(xyz: np.ndarray, ref: np.ndarray, chunk: int = 8192) -> np.ndarray
     return out
 
 
+@streamed()
 def rmsd(target, reference, frame: int = 0, atom_indices=None, parallel: bool = True,
          precentered: bool = False, ref_atom_indices=None) -> np.ndarray:
     """Minimal RMSD of each frame of ``target`` to ``reference[frame]`` after optimal fitting, nm."""
@@ -103,6 +106,18 @@ def rmsd(target, reference, frame: int = 0, atom_indices=None, parallel: bool = 
     return _min_rmsd(xyz, ref).astype(np.float32)
 
 
+def _chunks(target):
+    """(xyz, raw weights) blocks of an in-memory or stored ensemble."""
+    if getattr(target, "is_lazy", False):
+        w = target.weights
+        start = 0
+        for chunk in target.iter_chunks():
+            yield np.asarray(chunk.xyz, dtype=np.float64), w[start:start + chunk.n_frames]
+            start += chunk.n_frames
+    else:
+        yield np.asarray(target.xyz, dtype=np.float64), np.asarray(target.weights)
+
+
 def rmsf(target, reference=None, frame: int = 0, atom_indices=None, parallel: bool = True,
          precentered: bool = False, ref_atom_indices=None, weights=None) -> np.ndarray:
     """Root-mean-square fluctuation of each selected atom about its mean position, nm.
@@ -110,17 +125,39 @@ def rmsf(target, reference=None, frame: int = 0, atom_indices=None, parallel: bo
     With a ``reference``, every frame is first fitted onto ``reference[frame]`` using the
     selected atoms. With ``reference=None`` frames are only centred (translation removed, no
     rotation), which is MDTraj's behaviour; pass ``reference=target`` to remove rotation too.
-    ``weights`` (per frame) defaults to the target's own ensemble weights.
+    ``weights`` (per frame) defaults to the target's own ensemble weights. Stored ensembles
+    are processed in two passes over the chunks.
     """
-    xyz = np.asarray(target.xyz, dtype=np.float64)
-    idx = _indices(atom_indices, xyz.shape[1])
-    w = np.asarray(target.weights if weights is None else weights, dtype=np.float64)
-    w = w / w.sum()
-    if reference is None:
-        fitted = xyz[:, idx] - xyz[:, idx].mean(axis=1, keepdims=True)
-    else:
+    idx = _indices(atom_indices, target.n_atoms)
+    if weights is not None:
+        weights = np.asarray(weights, dtype=np.float64)
+        if weights.shape != (target.n_frames,):
+            raise ValueError("weights must have one entry per frame")
+    if reference is not None:
         ref = np.asarray(reference.xyz[frame], dtype=np.float64)
         ref_idx = idx if ref_atom_indices is None else np.asarray(ref_atom_indices, dtype=np.int64)
-        fitted = superpose(xyz, ref, idx, ref_idx).astype(np.float64)[:, idx]
-    dev = fitted - np.einsum("f,fni->ni", w, fitted)
-    return np.sqrt(np.einsum("f,fni,fni->n", w, dev, dev)).astype(np.float32)
+
+    def fitted_blocks():
+        start = 0
+        for xyz, w in _chunks(target):
+            if weights is not None:
+                w = weights[start:start + len(xyz)]
+            start += len(xyz)
+            if reference is None:
+                block = xyz[:, idx] - xyz[:, idx].mean(axis=1, keepdims=True)
+            else:
+                block = superpose(xyz, ref, idx, ref_idx).astype(np.float64)[:, idx]
+            yield block, w
+
+    total_w, mean = 0.0, np.zeros((len(idx), 3))
+    for block, w in fitted_blocks():
+        total_w += w.sum()
+        mean += np.einsum("f,fni->ni", w, block)
+    if total_w <= 0:
+        raise ValueError("rmsf needs at least one frame with positive weight")
+    mean /= total_w
+    sq = np.zeros(len(idx))
+    for block, w in fitted_blocks():
+        dev = block - mean
+        sq += np.einsum("f,fni,fni->n", w, dev, dev)
+    return np.sqrt(sq / total_w).astype(np.float32)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.topology import PROTEIN_RESIDUES
+from ._stream import streamed
 from .geometry import _box, _xyz, minimum_image
 
 _SCHEMES = ("ca", "closest", "closest-heavy", "sidechain", "sidechain-heavy")
@@ -31,6 +32,7 @@ def _residue_atoms(top, scheme):
     return groups
 
 
+@streamed(0)
 def compute_contacts(ens, contacts="all", scheme: str = "closest-heavy",
                      ignore_nonprotein: bool = True, periodic: bool = True):
     """Distance between pairs of residues in every frame.

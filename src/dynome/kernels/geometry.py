@@ -4,6 +4,8 @@ from __future__ import annotations
 import itertools
 import numpy as np
 
+from ._stream import streamed
+
 _SHIFTS = np.array(list(itertools.product((-1, 0, 1), repeat=3)), dtype=np.float64)
 
 
@@ -50,6 +52,7 @@ def minimum_image(d: np.ndarray, box: np.ndarray | None) -> np.ndarray:
     return best
 
 
+@streamed()
 def compute_displacements(ens, atom_pairs, periodic: bool = True) -> np.ndarray:
     """Vectors from the first to the second atom of each pair; shape (n_frames, n_pairs, 3)."""
     pairs = _index_array(atom_pairs, 2, "atom_pairs")
@@ -58,6 +61,7 @@ def compute_displacements(ens, atom_pairs, periodic: bool = True) -> np.ndarray:
     return minimum_image(d, _box(ens, periodic)).astype(np.float32)
 
 
+@streamed()
 def compute_distances(ens, atom_pairs, periodic: bool = True) -> np.ndarray:
     """Distance between each pair of atoms in each frame; shape (n_frames, n_pairs), nm."""
     from .. import backend
@@ -90,6 +94,7 @@ def compute_distances(ens, atom_pairs, periodic: bool = True) -> np.ndarray:
     return np.sqrt(np.einsum("fki,fki->fk", d, d)).astype(np.float32)
 
 
+@streamed()
 def compute_angles(ens, angle_indices, periodic: bool = True) -> np.ndarray:
     """Angle at the middle atom of each triplet; shape (n_frames, n_angles), radians."""
     idx = _index_array(angle_indices, 3, "angle_indices")
@@ -100,6 +105,7 @@ def compute_angles(ens, angle_indices, periodic: bool = True) -> np.ndarray:
     return np.arccos(np.clip(cos, -1.0, 1.0)).astype(np.float32)
 
 
+@streamed()
 def compute_dihedrals(ens, indices, periodic: bool = True) -> np.ndarray:
     """Torsion angle of each atom quartet; shape (n_frames, n_dihedrals), radians in (-pi, pi]."""
     idx = _index_array(indices, 4, "indices")
@@ -139,22 +145,26 @@ def _torsion(ens, pattern, periodic):
     return idx, compute_dihedrals(ens, idx, periodic)
 
 
+@streamed(1)
 def compute_phi(ens, periodic: bool = True):
     """Backbone phi (C-N-CA-C). Returns (atom indices (n, 4), angles (n_frames, n))."""
     return _torsion(ens, (("C", -1), ("N", 0), ("CA", 0), ("C", 0)), periodic)
 
 
+@streamed(1)
 def compute_psi(ens, periodic: bool = True):
     """Backbone psi (N-CA-C-N). Returns (atom indices (n, 4), angles (n_frames, n))."""
     return _torsion(ens, (("N", 0), ("CA", 0), ("C", 0), ("N", 1)), periodic)
 
 
+@streamed(1)
 def compute_omega(ens, periodic: bool = True):
     """Backbone omega (CA-C-N-CA). Returns (atom indices (n, 4), angles (n_frames, n))."""
     return _torsion(ens, (("CA", 0), ("C", 0), ("N", 1), ("CA", 1)), periodic)
 
 
 # -- whole-molecule observables ---------------------------------------------------------------
+@streamed()
 def compute_center_of_mass(ens, select=None) -> np.ndarray:
     """Mass-weighted centre of each frame; shape (n_frames, 3), nm."""
     idx = np.arange(ens.n_atoms) if select is None else ens.topology.select(select)
@@ -162,20 +172,24 @@ def compute_center_of_mass(ens, select=None) -> np.ndarray:
     return np.einsum("fai,a->fi", _xyz(ens)[:, idx], m) / m.sum()
 
 
+@streamed()
 def compute_center_of_geometry(ens) -> np.ndarray:
     """Unweighted centre of each frame; shape (n_frames, 3), nm."""
     return _xyz(ens).mean(axis=1)
 
 
+@streamed()
 def compute_rg(ens, masses=None) -> np.ndarray:
     """Radius of gyration of each frame, nm. Equal masses unless ``masses`` is given."""
     xyz = _xyz(ens)
     m = np.ones(ens.n_atoms) if masses is None else np.asarray(masses, dtype=np.float64)
     com = np.einsum("fai,a->fi", xyz, m) / m.sum()
-    sq = np.einsum("fai,fai->fa", xyz - com[:, None], xyz - com[:, None])
+    diff = xyz - com[:, None]
+    sq = np.einsum("fai,fai->fa", diff, diff)
     return np.sqrt(sq @ m / m.sum())
 
 
+@streamed("list")
 def compute_neighbors(ens, cutoff: float, query_indices, haystack_indices=None,
                       periodic: bool = True) -> list:
     """For each frame, the haystack atoms within ``cutoff`` nm of at least one *other* query atom.

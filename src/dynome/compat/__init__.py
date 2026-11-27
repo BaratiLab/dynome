@@ -85,6 +85,33 @@ def load_topology(filename, **kwargs) -> Topology:
     return _load(filename).topology
 
 
+def iterload(filename, chunk: int = 100, top=None, stride: int = 1, atom_indices=None, **kwargs):
+    """Yield a trajectory in pieces of ``chunk`` frames without loading it whole.
+
+    Dynome stores are read lazily; other formats are streamed through MDTraj when it is
+    installed, and PDB/XYZ files (which are small) are loaded and then sliced.
+    """
+    import os
+    from ..io import _kind, _mdtraj
+    from ..store import is_store, open_store
+    if os.path.isdir(filename) and is_store(filename):
+        for piece in open_store(filename).iter_chunks(chunk, atom_indices, stride):
+            yield Trajectory._wrap(piece)
+        return
+    if _kind(filename) in ("pdb", "xyz", "native"):
+        whole = load(filename, top=top, atom_indices=atom_indices)[::stride]
+        for s in range(0, whole.n_frames, chunk):
+            yield whole[s:s + chunk]
+        return
+    md = _mdtraj(filename)
+    kw = {"chunk": chunk, "stride": stride, "atom_indices": atom_indices}
+    if top is not None:
+        kw["top"] = (_load(top).topology if isinstance(top, (str, os.PathLike)) else
+                     getattr(top, "topology", top)).to_mdtraj()
+    for piece in md.iterload(os.fspath(filename), **kw):
+        yield Trajectory._wrap(Ensemble.from_mdtraj(piece))
+
+
 def join(trajs, check_topology: bool = True, discard_overlapping_frames: bool = False) -> Trajectory:
     trajs = list(trajs)
     if not trajs:
@@ -97,6 +124,6 @@ __all__ = [
     "Topology", "Trajectory", "compute_angles", "compute_center_of_geometry",
     "compute_center_of_mass", "compute_contacts", "compute_dihedrals", "compute_displacements",
     "compute_distances", "compute_neighbors", "compute_omega", "compute_phi", "compute_psi",
-    "compute_rg", "join", "load", "load_frame", "load_pdb", "load_topology", "rmsd", "rmsf",
+    "compute_rg", "iterload", "join", "load", "load_frame", "load_pdb", "load_topology", "rmsd", "rmsf",
     "shrake_rupley",
 ]

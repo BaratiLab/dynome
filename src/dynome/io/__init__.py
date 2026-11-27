@@ -1,6 +1,7 @@
 """Reading and writing ensembles.
 
-Native: PDB, XYZ and dynome's own archive (``.dyn.npz``). Every other trajectory format is
+Native: PDB, XYZ, dynome's single-file archive (``.dyn.npz``) and the chunked on-disk store
+(a ``.dynome`` directory; see ``dynome.store``). Every other trajectory format is
 read and written through MDTraj when it is installed (``pip install dynome[formats]``).
 """
 from __future__ import annotations
@@ -45,6 +46,13 @@ def load(path, top=None, stride=None, atom_indices=None) -> Ensemble:
         return first.join([load(p, top, stride, atom_indices) for p in path[1:]]) if len(path) > 1 else first
     if not os.path.exists(path):
         raise FileNotFoundError(f"no such file: {path}")
+    if os.path.isdir(path):
+        from ..store import is_store, open_store
+        if not is_store(path):
+            raise ValueError(f"{os.fspath(path)!r} is a directory but not a dynome store")
+        ens = open_store(path).load()
+        ens = ens[::stride] if stride else ens
+        return ens if atom_indices is None else ens.atom_slice(atom_indices)
     kind = _kind(path)
     if isinstance(top, Ensemble):
         top = top.topology
@@ -71,6 +79,12 @@ def load(path, top=None, stride=None, atom_indices=None) -> Ensemble:
 def save(ens: Ensemble, path, **kwargs) -> None:
     """Write an ensemble; the format follows the file extension."""
     kind = _kind(path)
+    if kind == "dynome":
+        from ..store import write_store
+        write_store(ens, path, kwargs.pop("chunk_frames", None))
+        return
+    if getattr(ens, "is_lazy", False):
+        ens = ens.load()
     if kind == "native":
         write_native(ens, path)
     elif kind == "pdb":

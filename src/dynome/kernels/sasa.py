@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.elements import radius as _radius
+from ._stream import streamed
 
 
 def sphere_points(n: int) -> np.ndarray:
@@ -70,6 +71,7 @@ def _exposed_points(x: np.ndarray, radii: np.ndarray, points: np.ndarray,
     return exposed
 
 
+@streamed()
 def shrake_rupley(ens, probe_radius: float = 0.14, n_sphere_points: int = 960,
                   mode: str = "atom", change_radii=None) -> np.ndarray:
     """Solvent-accessible surface area, nm^2.
