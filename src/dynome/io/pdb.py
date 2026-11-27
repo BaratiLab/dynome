@@ -109,8 +109,21 @@ def _format_name(name: str, element: str) -> str:
     return (" " + name).ljust(4)
 
 
-def write_pdb(ens: Ensemble, path) -> None:
+def write_pdb(ens: Ensemble, path, bfactors=None) -> None:
+    """Write a PDB file. ``bfactors`` (one value per atom, or per frame and atom) fills the
+    temperature-factor column, which viewers can colour by; values must fit -99.99 to 999.99.
+    """
     top = ens.topology
+    if bfactors is None:
+        bf = np.zeros((1, top.n_atoms))
+    else:
+        bf = np.asarray(bfactors, dtype=np.float64)
+        bf = bf[None] if bf.ndim == 1 else bf
+        if bf.shape[1:] != (top.n_atoms,) or bf.shape[0] not in (1, ens.n_frames):
+            raise ValueError(f"bfactors must have shape ({top.n_atoms},) or "
+                             f"({ens.n_frames}, {top.n_atoms}), got {np.shape(bfactors)}")
+        if not np.isfinite(bf).all() or bf.min() < -99.99 or bf.max() > 999.99:
+            raise ValueError("bfactors must be finite and between -99.99 and 999.99")
     xyz = ens.xyz.astype(np.float64) * 10.0
     chain_of_atom = top.atom_chain
     with open(path, "w") as fh:
@@ -131,7 +144,8 @@ def write_pdb(ens: Ensemble, path) -> None:
                 x, y, z = xyz[f, i]
                 fh.write(f"ATOM  {serial % 100000:5d} {_format_name(str(top.atom_names[i]), el)} "
                          f"{str(top.residue_names[r])[:4]:<4s}{cid}{top.residue_seqs[r] % 10000:4d}    "
-                         f"{x:8.3f}{y:8.3f}{z:8.3f}  1.00  0.00          {el.upper():>2s}  \n")
+                         f"{x:8.3f}{y:8.3f}{z:8.3f}  1.00{bf[f if len(bf) > 1 else 0, i]:6.2f}"
+                         f"          {el.upper():>2s}  \n")
                 last = i + 1 == top.n_atoms
                 if last or chain_of_atom[i + 1] != chain_of_atom[i]:
                     serial += 1

@@ -105,3 +105,17 @@ def test_stride_and_atom_indices(ens, pdb_path):
 def test_missing_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         dn.load(tmp_path / "nope.pdb")
+
+
+def test_pdb_bfactors(ens, tmp_path):
+    mdtraj = pytest.importorskip("mdtraj")
+    values = np.linspace(0, 99, ens.n_atoms)
+    ens[:2].save(tmp_path / "b.pdb", bfactors=values)
+    back = mdtraj.load(str(tmp_path / "b.pdb"), standard_names=False)
+    np.testing.assert_allclose(back.xyz, ens.xyz[:2], atol=1e-4)
+    lines = [l for l in open(tmp_path / "b.pdb") if l.startswith("ATOM")]
+    np.testing.assert_allclose([float(l[60:66]) for l in lines[:ens.n_atoms]], values, atol=0.005)
+    assert lines[0][54:60] == "  1.00" and lines[0][76:78].strip() == "N"
+    for bad in (np.zeros(3), np.full(ens.n_atoms, np.nan), np.full(ens.n_atoms, 5000.0)):
+        with pytest.raises(ValueError, match="bfactors"):
+            ens[:1].save(tmp_path / "bad.pdb", bfactors=bad)

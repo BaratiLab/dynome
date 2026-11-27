@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dynome-view"
+version = "0.1.0"
+description = "See dynome ensembles: a self-contained interactive 3D viewer with linked plots, figures, and exports to PyMOL, VMD and ChimeraX."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Amir Barati Farimani" }]
+dependencies = ["dynome>=0.3.1", "numpy>=1.26"]
+
+[project.optional-dependencies]
+plots = ["matplotlib>=3.7"]
+test = ["pytest", "matplotlib>=3.7", "playwright"]
+
+[project.entry-points."dynome.plugins"]
+view = "dynome_view.plugin:register"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dynome_view"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

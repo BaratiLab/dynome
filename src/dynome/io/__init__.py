@@ -88,7 +88,7 @@ def save(ens: Ensemble, path, **kwargs) -> None:
     if kind == "native":
         write_native(ens, path)
     elif kind == "pdb":
-        write_pdb(ens, path)
+        write_pdb(ens, path, **kwargs)
     elif kind == "xyz":
         write_xyz(ens, path)
     else:
