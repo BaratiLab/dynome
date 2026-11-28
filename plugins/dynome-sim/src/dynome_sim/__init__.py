@@ -8,9 +8,9 @@
                   minimize=True, store="run.dynome")
 """
 from .adaptive import adaptive_sampling
-from .run import run, run_many
+from .run import available_platforms, run, run_many
 from .system import SimSystem, SimulationError, prepare, topology_from_openmm
 
 __version__ = "0.1.0"
-__all__ = ["SimSystem", "SimulationError", "adaptive_sampling", "prepare", "run", "run_many",
+__all__ = ["SimSystem", "SimulationError", "adaptive_sampling", "available_platforms", "prepare", "run", "run_many",
            "topology_from_openmm"]

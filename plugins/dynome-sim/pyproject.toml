@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dynome-sim"
-version = "0.1.0"
+version = "0.1.1"
 description = "Molecular dynamics for dynome ensembles with OpenMM: preparation, runners that write to stores, adaptive sampling."
 readme = "README.md"
 license = { text = "MIT" }

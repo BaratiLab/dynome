@@ -46,6 +46,12 @@ def _next_member(target, collected) -> int:
     return (max(int(c.members.max()) for c in collected) + 1) if collected else 0
 
 
+def available_platforms() -> list:
+    """Names of the OpenMM platforms usable here, fastest first (e.g. CUDA, OpenCL, CPU)."""
+    platforms = [openmm.Platform.getPlatform(i) for i in range(openmm.Platform.getNumPlatforms())]
+    return [p.getName() for p in sorted(platforms, key=lambda p: -p.getSpeed())]
+
+
 def run(system: SimSystem, start, n_steps: int, report_interval: int = 1000, frame: int = 0,
         temperature: float = 300.0, timestep_fs: float = 2.0, friction_per_ps: float = 1.0,
         store=None, minimize: bool = False, equilibration_steps: int = 0, seed: int | None = None,
@@ -181,16 +187,18 @@ def run_many(system: SimSystem, starts, n_steps: int, report_interval: int = 100
     if not frames:
         raise SimulationError("no starting frames given")
     target = None
-    if store is not None:
-        target = _open_target(store, system, {"source": "md", **system.description})
+    if store is not None and (isinstance(store, dn.StoredEnsemble) or os.path.exists(store)):
+        target = _open_target(store, system, None)
     parts = []
     first = _next_member(target, [])
     for k, f in enumerate(frames):
         out = run(system, starts, n_steps, report_interval, frame=f,
-                  store=target, seed=None if seed is None else seed + k,
-                  member=first + k, **run_options)
-        if target is None:
+                  store=store if target is None else target,
+                  seed=None if seed is None else seed + k, member=first + k, **run_options)
+        if store is None:
             parts.append(out)
+        else:
+            target = out      # the first run creates the store, with the full run provenance
     if target is not None:
         return target
     return combine(parts)

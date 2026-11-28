@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dynome-predict"
+version = "0.1.0"
+description = "Structure predictors as sources of dynome ensembles. Boltz-2 first."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Amir Barati Farimani" }]
+dependencies = ["dynome>=0.3.1", "numpy>=1.26"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.entry-points."dynome.plugins"]
+predict = "dynome_predict.plugin:register"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dynome_predict"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

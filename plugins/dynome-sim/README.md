@@ -6,7 +6,12 @@ and adaptive sampling seeded from any ensemble.
 
 ```bash
 pip install dynome-sim               # add [adaptive] for adaptive sampling
+pip install "openmm[cuda12]"         # on an NVIDIA GPU: without this OpenMM has no CUDA platform
 ```
+
+A plain `pip install openmm` provides only the CPU and OpenCL platforms.
+`dynome_sim.available_platforms()` lists what this machine has, and every run records the
+platform it used in its provenance.
 
 ```python
 import dynome as dn
@@ -41,3 +46,15 @@ run settings in its provenance, so it goes directly into `dynome_kinetics.build_
   saved before it.
 
 Adaptive sampling uses the "least counts" rule and needs `dynome-kinetics`.
+
+## Predicted structures
+
+`prepare` adds the terminal oxygen (OXT) that structure predictors leave out, and hydrogens,
+so Boltz or AlphaFold models can be simulated directly. Other missing heavy atoms still need
+completing first.
+
+## Measured on a GPU
+
+On an NVIDIA A40 (OpenMM 8.6.1, CUDA, 27 Nov 2026) the 28-residue peptide 2EQQ in GBn2 implicit
+solvent (423 atoms) ran at about 2,170 ns/day: 8 runs of 2 ns each, written straight to a
+store, took 638 s.

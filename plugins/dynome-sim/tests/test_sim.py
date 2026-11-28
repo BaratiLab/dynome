@@ -205,3 +205,34 @@ def test_prepare_refuses_what_it_cannot_do(peptide):
 def test_registered_with_dynome():
     assert {"sim.run", "sim.run_many", "sim.adaptive_sampling"} <= set(dn.plugins.available("source"))
     assert dn.plugins.discover() == {}
+
+
+def test_available_platforms():
+    names = ds.available_platforms()
+    assert "Reference" in names and names[-1] == "Reference" and len(names) == len(set(names))
+
+
+def test_prepare_completes_a_chain_without_terminal_oxygen(peptide):
+    """Predicted structures have no OXT and no hydrogens; prepare must still parameterise them."""
+    heavy = peptide.atom_slice(peptide.topology.select("not element H and not name OXT"))
+    assert "OXT" not in [a.name for a in heavy.topology.atoms]
+    system, start = ds.prepare(heavy, frames=[0, 1])
+    names = [a.name for a in start.topology.atoms]
+    assert names.count("OXT") == 1 and start.n_frames == 2
+    c, o, oxt = (start.topology.select(f"resid {start.n_residues - 1} and name {n}")[0] for n in ("C", "O", "OXT"))
+    d = np.linalg.norm(start.xyz[:, oxt] - start.xyz[:, c], axis=1)
+    assert np.allclose(d, 0.125, atol=1e-3)
+    assert (np.linalg.norm(start.xyz[:, oxt] - start.xyz[:, o], axis=1) > 0.2).all()
+    out = ds.run(system, start, 200, 100, minimize=50, seed=1)
+    assert np.isfinite(out.xyz).all()
+    with pytest.raises(ds.SimulationError):
+        ds.prepare(heavy, complete_termini=False)
+
+
+def test_run_many_records_the_platform_in_the_store(peptide, tmp_path):
+    system, start = ds.prepare(peptide, frames=[0, 1])
+    store = ds.run_many(system, start, 200, 100, store=str(tmp_path / "s.dynome"), minimize=20)
+    assert store.provenance["platform"] in ds.available_platforms()
+    assert store.n_frames == 4 and sorted(set(store.members.tolist())) == [0, 1]
+    more = ds.run_many(system, start, 200, 100, store=str(tmp_path / "s.dynome"), minimize=20)
+    assert more.n_frames == 8 and sorted(set(more.members.tolist())) == [0, 1, 2, 3]

@@ -167,3 +167,11 @@ The suite compares every function with MDTraj on a 20-model NMR ensemble (PDB en
 
 MIT. Dynome contains no MDTraj source code; MDTraj is an optional dependency used for file
 formats and as the reference in tests.
+
+## Measured on a GPU
+
+`docs/gpu-verification-2026-11-27.md` records a run on an NVIDIA A40: the PyTorch backend against
+NumPy and MDTraj, a 16 ns OpenMM simulation into a store with a Markov model built from it,
+and Boltz-2 predictions carried into simulation. Short version: GPU surface area is about 7x
+faster than MDTraj, distances are level, and RMSD is still 40x slower than MDTraj until it
+gets a compiled kernel.

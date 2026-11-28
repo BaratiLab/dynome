@@ -55,6 +55,47 @@ def _to_openmm(ens, frame: int):
     return pdb.topology, pdb.positions
 
 
+def _add_terminal_oxygens(top, positions):
+    """Add the second carboxylate oxygen (OXT) where a chain's last amino acid lacks it.
+
+    Structure predictors usually write chains without OXT, and a force field then refuses the
+    last residue. OXT is placed in the CA-C-O plane, mirroring O across the CA-C axis.
+    Returns ``(topology, positions_nm, n_added)``.
+    """
+    pos = np.asarray(positions.value_in_unit(unit.nanometer), dtype=np.float64)
+    need = {}
+    for chain in top.chains():
+        amino = [r for r in chain.residues() if {"N", "CA", "C"} <= {a.name for a in r.atoms()}]
+        if not amino:
+            continue
+        atoms = {a.name: a for a in amino[-1].atoms()}
+        if "OXT" in atoms or "O" not in atoms:
+            continue
+        ca, c, o = (pos[atoms[n].index] for n in ("CA", "C", "O"))
+        axis = (c - ca) / np.linalg.norm(c - ca)
+        v = (o - c) / np.linalg.norm(o - c)
+        need[amino[-1]] = (atoms["C"], c + 0.125 * (2.0 * np.dot(v, axis) * axis - v))
+    if not need:
+        return top, pos, 0
+    new, mapping, out = app.Topology(), {}, []
+    new.setPeriodicBoxVectors(top.getPeriodicBoxVectors())
+    oxygen = app.element.oxygen
+    for chain in top.chains():
+        new_chain = new.addChain(chain.id)
+        for res in chain.residues():
+            new_res = new.addResidue(res.name, new_chain, res.id, res.insertionCode)
+            for atom in res.atoms():
+                mapping[atom] = new.addAtom(atom.name, atom.element, new_res)
+                out.append(pos[atom.index])
+            if res in need:
+                carbon, where = need[res]
+                new.addBond(mapping[carbon], new.addAtom("OXT", oxygen, new_res))
+                out.append(where)
+    for a, b in top.bonds():
+        new.addBond(mapping[a], mapping[b])
+    return new, np.asarray(out), len(need)
+
+
 @dataclass
 class SimSystem:
     """An OpenMM system with the dynome topology of its particles."""
@@ -91,7 +132,8 @@ def prepare(structure, frames=0, forcefield=("amber14-all.xml",), solvent: str =
             implicit_model: str = "implicit/gbn2.xml", water_model: str = "amber14/tip3p.xml",
             padding_nm: float = 1.0, ionic_strength_molar: float = 0.15,
             add_hydrogens="auto", ph: float = 7.0, constraints: str | None = "hbonds",
-            hydrogen_mass_amu: float | None = None, cutoff_nm: float = 1.0):
+            hydrogen_mass_amu: float | None = None, cutoff_nm: float = 1.0,
+            complete_termini: bool = True):
     """Parameterise a structure and return ``(SimSystem, start)``.
 
     ``start`` is an Ensemble of the prepared starting frames; it has more atoms than the input
@@ -102,8 +144,10 @@ def prepare(structure, frames=0, forcefield=("amber14-all.xml",), solvent: str =
     to seed runs from); several frames are supported for implicit solvent and vacuum only,
     because separately solvated frames would have different atom counts.
 
-    ``add_hydrogens="auto"`` adds hydrogens only if the structure has none. Missing heavy atoms
-    are not rebuilt: complete the structure first (for example with PDBFixer).
+    ``add_hydrogens="auto"`` adds hydrogens only if the structure has none.
+    ``complete_termini`` adds the terminal oxygen (OXT) to chains that end without one, as
+    predicted structures usually do. Other missing heavy atoms are not rebuilt: complete the
+    structure first (for example with PDBFixer).
     """
     if solvent not in ("implicit", "explicit", "vacuum"):
         raise SimulationError("solvent must be 'implicit', 'explicit' or 'vacuum'")
@@ -131,6 +175,10 @@ def prepare(structure, frames=0, forcefield=("amber14-all.xml",), solvent: str =
     prepared, omm_top = [], None
     for f in frame_list:
         top, pos = _to_openmm(structure, range(structure.n_frames)[f])
+        if complete_termini:
+            top, pos_nm, added = _add_terminal_oxygens(top, pos)
+            if added:
+                pos = pos_nm * unit.nanometer
         modeller = app.Modeller(top, pos)
         try:
             if add_hydrogens:
