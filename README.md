@@ -11,8 +11,8 @@ of genes.
 functions below and the chunked on-disk store are implemented and tested against MDTraj. RMSD,
 distances and surface area have an optional PyTorch backend. Four plugins are implemented:
 kinetics (`plugins/dynome-kinetics`), simulation (`plugins/dynome-sim`), the agent interface
-(`plugins/dynome-agents`) and the viewer (`plugins/dynome-view`). The plugins for structure
-prediction and emulation are planned and not in this release.
+(`plugins/dynome-agents`), the viewer (`plugins/dynome-view`) and structure prediction with
+Boltz-2 (`plugins/dynome-predict`). The emulator plugin is planned and not in this release.
 
 ## Install
 
@@ -112,7 +112,7 @@ with dn.use_backend("torch", device="cuda"):
 ```
 
 The PyTorch backend covers `rmsd`, `compute_distances` and `shrake_rupley`. It is tested on CPU
-against the NumPy kernels; it has not yet been run on a GPU.
+against the NumPy kernels and was checked on an NVIDIA A40 (see below).
 
 On CPU the NumPy kernels are slower than MDTraj's compiled ones. `python benchmarks/run.py`
 prints the current numbers. On a 2-core machine, 423 atoms:
@@ -135,7 +135,8 @@ Other packages add sources (things that make ensembles), analyses and sinks thro
 | [`dynome-sim`](plugins/dynome-sim/README.md) | Implemented: OpenMM preparation, runs written to stores, adaptive sampling |
 | [`dynome-agents`](plugins/dynome-agents/README.md) | Implemented: a `dynome` command line and an MCP server over 14 typed tools |
 | [`dynome-view`](plugins/dynome-view/README.md) | Implemented: self-contained interactive 3D pages with linked plots, figures, exports to PyMOL, VMD and ChimeraX |
-| `dynome-predict`, `dynome-emulate` | Planned |
+| [`dynome-predict`](plugins/dynome-predict/README.md) | Implemented: Boltz-2 predictions as ensembles with confidence annotations |
+| `dynome-emulate` | Planned |
 
 Together the two plugins close the loop from starting structures to a kinetic model:
 
