@@ -14,7 +14,12 @@ QUERIES = [
 
 @pytest.mark.parametrize("query", QUERIES)
 def test_selection_matches_mdtraj(ens, ref, query):
-    np.testing.assert_array_equal(ens.topology.select(query), ref.topology.select(query))
+    ours = ens.topology.select(query)            # Dynome must always parse it
+    try:
+        theirs = ref.topology.select(query)
+    except ValueError:                           # some MDTraj/pyparsing pairings reject valid queries
+        pytest.skip("this MDTraj installation cannot parse the query")
+    np.testing.assert_array_equal(ours, theirs)
 
 
 def test_counts_match_mdtraj(ens, ref):
