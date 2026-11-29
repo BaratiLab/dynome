@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dynome"
-version = "0.3.1"
+version = "0.4.0"
 description = "Analysis and simulation of molecular ensembles: an MDTraj-compatible core for MD, emulator and structure-predictor data."
 readme = "README.md"
 license = { text = "MIT" }

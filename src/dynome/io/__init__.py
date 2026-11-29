@@ -1,6 +1,6 @@
 """Reading and writing ensembles.
 
-Native: PDB, XYZ, dynome's single-file archive (``.dyn.npz``) and the chunked on-disk store
+Native: PDB, mmCIF (read only), XYZ, dynome's single-file archive (``.dyn.npz``) and the chunked on-disk store
 (a ``.dynome`` directory; see ``dynome.store``). Every other trajectory format is
 read and written through MDTraj when it is installed (``pip install dynome[formats]``).
 """
@@ -10,6 +10,7 @@ import os
 
 from ..core.ensemble import Ensemble
 from ..core.topology import Topology
+from .cif import read_cif
 from .native import read_native, write_native
 from .pdb import read_pdb, write_pdb
 from .xyz import read_xyz, write_xyz
@@ -22,7 +23,7 @@ def _kind(path) -> str:
     if name.endswith(".dyn.npz"):
         return "native"
     ext = os.path.splitext(name)[1]
-    return {".pdb": "pdb", ".ent": "pdb", ".xyz": "xyz"}.get(ext, ext.lstrip(".") or "unknown")
+    return {".pdb": "pdb", ".ent": "pdb", ".xyz": "xyz", ".cif": "cif", ".mmcif": "cif"}.get(ext, ext.lstrip(".") or "unknown")
 
 
 def _mdtraj(path):
@@ -62,6 +63,8 @@ def load(path, top=None, stride=None, atom_indices=None) -> Ensemble:
         ens = read_native(path)
     elif kind == "pdb" and not os.fspath(path).lower().endswith(".gz"):
         return read_pdb(path, atom_indices=atom_indices, stride=stride)
+    elif kind == "cif":
+        return read_cif(path, atom_indices=atom_indices, stride=stride)
     elif kind == "xyz":
         ens = read_xyz(path, top)
     else:
@@ -96,5 +99,5 @@ def save(ens: Ensemble, path, **kwargs) -> None:
         ens.to_mdtraj().save(os.fspath(path), **kwargs)
 
 
-__all__ = ["load", "save", "read_pdb", "write_pdb", "read_xyz", "write_xyz", "read_native",
+__all__ = ["load", "save", "read_cif", "read_pdb", "write_pdb", "read_xyz", "write_xyz", "read_native",
            "write_native", "Topology", "Ensemble"]

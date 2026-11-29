@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dynome-emulate"
+version = "0.1.0"
+description = "Generative emulators as sources of dynome ensembles. BioEmu-2 first."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Amir Barati Farimani" }]
+dependencies = ["dynome[formats]>=0.4.0", "numpy>=1.26"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.entry-points."dynome.plugins"]
+emulate = "dynome_emulate.plugin:register"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dynome_emulate"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
