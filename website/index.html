@@ -149,7 +149,7 @@ footer { border-top: 1px solid var(--rule); padding: 30px 0 48px; font-size: 0.9
       <code id="install-cmd"><b>$ </b>pip install dynome</code>
       <button type="button" id="copy-install">Copy</button>
     </div>
-    <p class="note">Pre-release 0.3.1. Not on PyPI yet: install from source until the first public release.</p>
+    <p class="note">Pre-release 0.4.0. Not on PyPI yet: install from source until the first public release.</p>
   </div>
   <figure class="stage" style="margin:0">
     <canvas id="ensemble" role="img" aria-label="Twelve overlaid conformations of a 28-residue peptide backbone, slowly moving"></canvas>
@@ -172,7 +172,7 @@ md.rmsd(t, t, 0)
 md.compute_contacts(t, scheme="closest-heavy")
 md.shrake_rupley(t, mode="residue")</pre>
     <ul class="plain">
-      <li><strong>Covered:</strong> loading, the selection language, RMSD, RMSF, distances, angles, dihedrals, phi/psi/omega, radius of gyration, contacts, neighbours and surface area.</li>
+      <li><strong>Covered:</strong> loading (PDB, mmCIF, XYZ natively), the selection language, RMSD, RMSF, distances, angles, dihedrals, phi/psi/omega, radius of gyration, contacts, neighbours and surface area.</li>
       <li><strong>Not yet:</strong> secondary structure (DSSP), hydrogen bonds, chi angles and NMR observables.</li>
       <li><strong>Core needs only NumPy.</strong> XTC, DCD, HDF5 and NetCDF come through <code>dynome[formats]</code>.</li>
       <li><strong>Bigger than memory:</strong> a chunked on-disk store streams frames through the same functions.</li>
@@ -188,7 +188,7 @@ md.shrake_rupley(t, mode="residue")</pre>
   </div>
   <div class="sources">
     <div><span class="tag">time-ordered</span><h3>Molecular dynamics</h3><p>OpenMM runs written straight to a store, many runs as members of one ensemble.</p></div>
-    <div><span class="tag">weighted samples</span><h3>Generative emulators</h3><p>Independent samples with weights instead of a clock. The emulator plugin is planned.</p></div>
+    <div><span class="tag">independent samples</span><h3>Generative emulators</h3><p>BioEmu-2 equilibrium samples: no clock, equal weights, each labelled by its physicality check.</p></div>
     <div><span class="tag">ranked models</span><h3>Structure predictors</h3><p>Boltz-2 samples with pLDDT and confidence carried as annotations.</p></div>
   </div>
 </section>
@@ -197,7 +197,7 @@ md.shrake_rupley(t, mode="residue")</pre>
   <div class="sec-head">
     <div class="kicker">03 / PIPELINE</div>
     <h2>Sequence to kinetic model in one script.</h2>
-    <p>This exact chain ran on an NVIDIA A40 on 27 November 2026: predict, add hydrogens and the missing terminal oxygen, simulate on CUDA, build a Markov state model.</p>
+    <p>This chain ran on an NVIDIA A40 on 27 November 2026: predict, add hydrogens and the missing terminal oxygen, simulate on CUDA, build a Markov state model. Swap the first step for <code>dynome_emulate.emulate_bioemu(...)</code> to seed from BioEmu-2 instead; that ran on an A100 the next day.</p>
   </div>
 <pre>import dynome as dn
 import dynome_predict as dp, dynome_sim as ds, dynome_kinetics as dk
@@ -229,7 +229,8 @@ model.timescales(4)</pre>
         <tr><td><code>dynome-predict</code></td><td>Boltz-2 predictions as ensembles with confidence annotations</td><td><span class="pill good">implemented</span></td></tr>
         <tr><td><code>dynome-view</code></td><td>Self-contained interactive 3D pages with linked plots; exports to PyMOL, VMD, ChimeraX</td><td><span class="pill good">implemented</span></td></tr>
         <tr><td><code>dynome-agents</code></td><td>A <code>dynome</code> command line and an MCP server exposing 14 typed tools to AI agents</td><td><span class="pill good">implemented</span></td></tr>
-        <tr><td><code>dynome-emulate</code></td><td>Generative emulators such as BioEmu as ensemble sources</td><td><span class="pill plan">planned</span></td></tr>
+        <tr><td><code>dynome-emulate</code></td><td>BioEmu-2 equilibrium samples as ensembles, ready to seed simulations</td><td><span class="pill good">implemented</span></td></tr>
+        <tr><td><code>dynome-accel</code></td><td>Compiled, multi-threaded kernels that the NumPy backend picks up by itself. RMSD so far</td><td><span class="pill good">implemented</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -239,23 +240,26 @@ model.timescales(4)</pre>
   <div class="sec-head">
     <div class="kicker">05 / MEASURED</div>
     <h2>Where it is faster than MDTraj, and where it is not.</h2>
-    <p>One NVIDIA A40, PyTorch 2.8, 27 November 2026. Times in milliseconds; lower is better. The GPU results agree with the NumPy results to within 0.0013 nm&sup2; or better.</p>
+    <p>Measured on rented NVIDIA A40 and A100 machines, 27 and 28 November 2026. Times in milliseconds; lower is better. The RMSD results agree with MDTraj's to 0.00001 nm.</p>
   </div>
   <div class="tablebox">
     <table>
-      <thead><tr><th>Case</th><th class="num">Dynome, NumPy</th><th class="num">Dynome, GPU</th><th class="num">MDTraj</th><th>Dynome GPU vs MDTraj</th></tr></thead>
+      <thead><tr><th>Case</th><th>Dynome running on</th><th class="num">Dynome</th><th class="num">MDTraj</th><th>Dynome vs MDTraj</th></tr></thead>
       <tbody>
-        <tr><td>Surface area, 5 frames &times; 423 atoms</td><td class="num">1,900</td><td class="num">12.7</td><td class="num">89.4</td><td><span class="pill good">7&times; faster</span></td></tr>
-        <tr><td>Distances, 20,000 frames &times; 5,000 pairs</td><td class="num">738</td><td class="num">401</td><td class="num">439</td><td><span class="pill even">level</span></td></tr>
-        <tr><td>RMSD, 20,000 frames &times; 423 atoms</td><td class="num">213</td><td class="num">218</td><td class="num">5.3</td><td><span class="pill bad">40&times; slower</span></td></tr>
+        <tr><td>Surface area, 5 frames &times; 423 atoms</td><td>GPU</td><td class="num">12.7</td><td class="num">89.4</td><td><span class="pill good">7&times; faster</span></td></tr>
+        <tr><td>RMSD, 20,000 frames &times; 423 atoms</td><td>compiled kernel, 31 threads</td><td class="num">0.85</td><td class="num">1.73</td><td><span class="pill good">2&times; faster</span></td></tr>
+        <tr><td>RMSD, 20,000 frames &times; 423 atoms</td><td>compiled kernel, 1 thread</td><td class="num">18.1</td><td class="num">32.9</td><td><span class="pill good">1.8&times; faster</span></td></tr>
+        <tr><td>RMSD, 2,000 frames &times; 11,421 atoms</td><td>compiled kernel, 31 threads</td><td class="num">2.3</td><td class="num">4.4</td><td><span class="pill good">1.9&times; faster</span></td></tr>
+        <tr><td>Distances, 20,000 frames &times; 5,000 pairs</td><td>GPU</td><td class="num">401</td><td class="num">439</td><td><span class="pill even">level</span></td></tr>
+        <tr><td>Surface area, 5 frames &times; 423 atoms</td><td>NumPy only, no GPU</td><td class="num">1,900</td><td class="num">89.4</td><td><span class="pill bad">21&times; slower</span></td></tr>
       </tbody>
     </table>
   </div>
-  <p class="fine">RMSD needs a compiled kernel before Dynome matches MDTraj there; that is the next piece of work. Without a GPU, MDTraj's surface area is also faster than Dynome's NumPy version.</p>
+  <p class="fine">Without a GPU or the compiled package, Dynome's NumPy kernels are slower than MDTraj: surface area by 21&times;, RMSD by about 6&times; on one thread. Compiled surface-area and distance kernels are the next piece of work.</p>
   <div class="facts">
     <div><b>2,166</b><span>ns/day for a 28-residue peptide in implicit solvent, OpenMM on CUDA through <code>dynome-sim</code></span></div>
-    <div><b>60 s</b><span>for five Boltz-2 samples of the same peptide, single-sequence mode, model loading included</span></div>
-    <div><b>0.6 s</b><span>to build a Markov state model from 8,000 stored frames</span></div>
+    <div><b>4 / s</b><span>BioEmu-2 samples of the same peptide once the model is loaded; loading takes about 230 s per call</span></div>
+    <div><b>60 s</b><span>for five Boltz-2 samples, single-sequence mode, model loading included</span></div>
   </div>
 </section>
 
@@ -266,8 +270,8 @@ model.timescales(4)</pre>
   </div>
   <div class="two">
     <ul class="plain">
-      <li><strong>Done:</strong> core 0.3.1, five plugins, 210 tests, comparisons against MDTraj pinned function by function.</li>
-      <li><strong>Next:</strong> compiled RMSD and surface-area kernels, DSSP and hydrogen bonds, the emulator plugin, an mmCIF reader for AlphaFold 3 output.</li>
+      <li><strong>Done:</strong> core 0.4.0, seven plugins, 233 tests, comparisons against MDTraj pinned function by function.</li>
+      <li><strong>Next:</strong> compiled surface-area and distance kernels, DSSP and hydrogen bonds, AlphaFold 3 output with its confidence scores.</li>
       <li><strong>Not yet public:</strong> the PyPI package and the GitHub repository are still to be published.</li>
     </ul>
     <ul class="plain">
@@ -280,7 +284,7 @@ model.timescales(4)</pre>
 
 <footer>
   <span>Dynome &middot; MIT licence &middot; Barati Farimani Lab, Carnegie Mellon University</span>
-  <span>Measurements from 27 November 2026</span>
+  <span>Measurements from 27 and 28 November 2026</span>
 </footer>
 </div>
 

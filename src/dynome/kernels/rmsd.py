@@ -5,6 +5,20 @@ import numpy as np
 
 from ._stream import streamed
 
+try:                                    # optional compiled kernels: pip install dynome-accel
+    import dynome_accel as _accel
+except ImportError:
+    _accel = None
+_use_accel = True
+
+
+def use_compiled(enabled: bool = True) -> bool:
+    """Turn the compiled kernels (the ``dynome-accel`` package) on or off for the NumPy
+    backend. Returns whether they are now in use; always False if the package is missing."""
+    global _use_accel
+    _use_accel = bool(enabled)
+    return _accel is not None and _use_accel
+
 
 def _fit(mobile: np.ndarray, target: np.ndarray):
     """Least-squares fit of ``mobile`` (F, N, 3) onto ``target`` (N, 3).
@@ -103,6 +117,8 @@ def rmsd(target, reference, frame: int = 0, atom_indices=None, parallel: bool = 
     if backend.get_backend() == "torch":
         from ._torch import rmsd as torch_rmsd
         return torch_rmsd(xyz, ref)
+    if _accel is not None and _use_accel:
+        return _accel.rmsd_many(np.ascontiguousarray(xyz, dtype=np.float32), ref)
     return _min_rmsd(xyz, ref).astype(np.float32)
 
 

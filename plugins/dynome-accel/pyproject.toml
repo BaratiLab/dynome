@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "numpy>=2.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dynome-accel"
+version = "0.1.0"
+description = "Compiled kernels for dynome: multi-threaded RMSD."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Amir Barati Farimani" }]
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+test = ["pytest", "dynome"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

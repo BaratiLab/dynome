@@ -7,12 +7,13 @@ from MD, generative emulators and structure predictors.
 The name means the complete set of a molecule's motions, as "genome" means the complete set
 of genes.
 
-**Status: 0.3.0.** The core, native PDB/XYZ readers, the compatibility layer, the analysis
+**Status: 0.4.0.** The core, native PDB, mmCIF and XYZ readers, the compatibility layer, the analysis
 functions below and the chunked on-disk store are implemented and tested against MDTraj. RMSD,
-distances and surface area have an optional PyTorch backend. Four plugins are implemented:
+distances and surface area have an optional PyTorch backend. Seven plugins are implemented:
 kinetics (`plugins/dynome-kinetics`), simulation (`plugins/dynome-sim`), the agent interface
-(`plugins/dynome-agents`), the viewer (`plugins/dynome-view`) and structure prediction with
-Boltz-2 (`plugins/dynome-predict`). The emulator plugin is planned and not in this release.
+(`plugins/dynome-agents`), the viewer (`plugins/dynome-view`), structure prediction with
+Boltz-2 (`plugins/dynome-predict`), emulation with BioEmu-2 (`plugins/dynome-emulate`) and
+compiled kernels (`plugins/dynome-accel`).
 
 ## Install
 
@@ -114,7 +115,11 @@ with dn.use_backend("torch", device="cuda"):
 The PyTorch backend covers `rmsd`, `compute_distances` and `shrake_rupley`. It is tested on CPU
 against the NumPy kernels and was checked on an NVIDIA A40 (see below).
 
-On CPU the NumPy kernels are slower than MDTraj's compiled ones. `python benchmarks/run.py`
+`pip install dynome-accel` adds a compiled, multi-threaded RMSD kernel that the NumPy backend
+uses by itself; it is about twice as fast as MDTraj (8.5 ms against 18.4 ms for 20,000 frames
+of 423 atoms on 2 cores). `dn.use_compiled(False)` switches it off.
+
+Without it, the NumPy kernels are slower than MDTraj's compiled ones. `python benchmarks/run.py`
 prints the current numbers. On a 2-core machine, 423 atoms:
 
 | | dynome (NumPy) | MDTraj |
@@ -136,7 +141,8 @@ Other packages add sources (things that make ensembles), analyses and sinks thro
 | [`dynome-agents`](plugins/dynome-agents/README.md) | Implemented: a `dynome` command line and an MCP server over 14 typed tools |
 | [`dynome-view`](plugins/dynome-view/README.md) | Implemented: self-contained interactive 3D pages with linked plots, figures, exports to PyMOL, VMD and ChimeraX |
 | [`dynome-predict`](plugins/dynome-predict/README.md) | Implemented: Boltz-2 predictions as ensembles with confidence annotations |
-| `dynome-emulate` | Planned |
+| [`dynome-emulate`](plugins/dynome-emulate/README.md) | Implemented: BioEmu-2 equilibrium samples as ensembles |
+| [`dynome-accel`](plugins/dynome-accel/README.md) | Implemented: compiled, multi-threaded RMSD, about twice as fast as MDTraj |
 
 Together the two plugins close the loop from starting structures to a kinetic model:
 
@@ -174,5 +180,7 @@ formats and as the reference in tests.
 `docs/gpu-verification-2026-11-27.md` records a run on an NVIDIA A40: the PyTorch backend against
 NumPy and MDTraj, a 16 ns OpenMM simulation into a store with a Markov model built from it,
 and Boltz-2 predictions carried into simulation. Short version: GPU surface area is about 7x
-faster than MDTraj, distances are level, and RMSD is still 40x slower than MDTraj until it
-gets a compiled kernel.
+faster than MDTraj and distances are level.
+
+`docs/gpu-verification-2026-11-28.md` records BioEmu-2 run through `dynome-emulate` on an
+A100, and the compiled RMSD kernel against MDTraj at 1, 8 and 31 threads.

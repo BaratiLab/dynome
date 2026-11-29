@@ -30,3 +30,11 @@ be analysed like any other, or used as seeds for simulation
   made elsewhere.
 - **What leaves the machine.** BioEmu looks up a multiple sequence alignment on first use,
   which sends the sequences to a public server.
+
+## Measured
+
+On an NVIDIA A100 (28 Nov 2026), a 28-residue peptide: 20 samples took 237 s and 200 samples
+278 s. About 230 s of each call is start-up; after that sampling ran at roughly 4 samples per
+second. Peak GPU memory was about 5 GB. All samples passed BioEmu's physicality check, and
+samples went straight into `dynome_sim.prepare` and CUDA runs. See
+`docs/gpu-verification-2026-11-28.md`.
