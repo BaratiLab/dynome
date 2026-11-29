@@ -1,0 +1,48 @@
+site_name: Dynome
+site_description: Analysis and simulation of molecular ensembles. An MDTraj-compatible core with plugins.
+site_url: https://baratilab.github.io/dynome/docs/
+repo_url: https://github.com/BaratiLab/dynome
+repo_name: BaratiLab/dynome
+copyright: MIT licence. Barati Farimani Lab, Carnegie Mellon University.
+theme:
+  name: material
+  features: [navigation.sections, navigation.top, content.code.copy, toc.follow]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: red
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: red
+      toggle: {icon: material/weather-sunny, name: Light mode}
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options: {show_source: false, show_root_heading: true, heading_level: 2, docstring_style: google}
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - toc: {permalink: true}
+nav:
+  - Home: index.md
+  - Install: install.md
+  - Quick start: quickstart.md
+  - Moving from MDTraj: from-mdtraj.md
+  - Ensembles: ensembles.md
+  - Plugins: plugins.md
+  - Performance: performance.md
+  - API reference:
+      - Core objects: api/core.md
+      - Analysis: api/analysis.md
+      - Stores and backends: api/stores.md
+  - Measurement records:
+      - 27 November 2026: gpu-verification-2026-11-27.md
+      - 28 November 2026: gpu-verification-2026-11-28.md

@@ -1,0 +1,19 @@
+name: tests
+on:
+  push: {branches: [main]}
+  pull_request:
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: {python: ["3.11", "3.13"]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - run: pip install -e ".[test,formats]" torch --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: pytest -q
+      - name: compiled kernels, kinetics, prediction and emulation plugins
+        run: |
+          pip install -e plugins/dynome-accel -e plugins/dynome-kinetics -e plugins/dynome-predict -e plugins/dynome-emulate
+          for p in accel kinetics predict emulate; do (cd plugins/dynome-$p && pytest -q); done
