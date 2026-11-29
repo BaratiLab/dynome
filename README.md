@@ -1,5 +1,7 @@
 # Dynome
 
+**Website and documentation:** <https://baratilab.github.io/dynome/>
+
 Analysis and simulation of molecular ensembles. Dynome is built to replace MDTraj as the
 community default: existing MDTraj scripts keep working, and the same object holds conformations
 from MD, generative emulators and structure predictors.
